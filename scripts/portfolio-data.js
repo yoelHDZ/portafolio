@@ -1,7 +1,7 @@
 /**
  * Fuente única de datos para el portafolio de Yoel Hernández de Jesús.
- * Este archivo se puede editar directamente o actualizar desde el Dashboard (admin.html)
- * usando el botón "Guardar portfolio-data.js".
+ * Este archivo sirve como respaldo/estado inicial y puede actualizarse
+ * mediante Netlify Blobs o reemplazarse directamente en el repositorio.
  */
 
 window.PORTFOLIO_STORAGE_KEY = 'yoel-portfolio-data-v1';
@@ -45,7 +45,7 @@ window.PORTFOLIO_DEFAULT_DATA = {
     location: 'Estado de México, México',
     relocation: true,
     email: 'yoel.hdz05@gmail.com',
-    phone: '+52 5535593679',
+    phone: '+52 5574542107',
     linkedin: 'https://www.linkedin.com/in/yoelhdz',
     github: 'https://github.com/yoelHDZ',
     englishLevel: 'B2',
@@ -89,7 +89,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'greennova.space',
       previewBadge: 'En producción',
       previewSubtitle: 'Catálogo · Carrito · API Spring Boot',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'yoyohub',
@@ -114,7 +116,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'yoyohub.shop',
       previewBadge: 'Supabase DB',
       previewSubtitle: 'Planes compartidos · Gestión sin complicaciones',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'songyo',
@@ -139,7 +143,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'SongYo ML',
       previewBadge: 'Audio IA',
       previewSubtitle: 'Recomendación inteligente',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'kpi-produccion',
@@ -164,7 +170,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'KPI Producción',
       previewBadge: 'OEE · Líneas',
       previewSubtitle: 'Registro por turno · Eficiencia & Meta',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'pueblito-mayico',
@@ -189,7 +197,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'pueblitomayico.com',
       previewBadge: 'Tebex API',
       previewSubtitle: 'Rangos · Paquetes · Entrega automática',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'minecraft-servers',
@@ -214,7 +224,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'server-config.yml',
       previewBadge: '20.0 TPS',
       previewSubtitle: 'plugins: [Tebex, LuckPerms, Core]',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'mapeo-unicode',
@@ -239,7 +251,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'ʏᴏᴇʟ · ᴛᴇxᴛᴏs ᴍᴄ',
       previewBadge: 'Unicode',
       previewSubtitle: 'Conversión a versalitas',
-      hasUnicodeDemo: true
+      hasUnicodeDemo: true,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'sportshub',
@@ -264,7 +278,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'SPORTSHUB',
       previewBadge: 'Sprint UX',
       previewSubtitle: 'Landing Page Semántica & Responsiva',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     },
     {
       id: 'agenda-java',
@@ -289,7 +305,9 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewTitle: 'AgendaService.java',
       previewBadge: 'POO',
       previewSubtitle: 'validarEspacio() · agregarContacto()',
-      hasUnicodeDemo: false
+      hasUnicodeDemo: false,
+      carouselEnabled: false,
+      carouselImages: []
     }
   ],
 
@@ -487,40 +505,77 @@ window.clonePortfolioData = function clonePortfolioData(obj) {
   return JSON.parse(JSON.stringify(obj));
 };
 
-window.loadPortfolioData = function loadPortfolioData() {
+window.normalizeProjectCarousel = function normalizeProjectCarousel(project) {
+  const safeProject = project && typeof project === 'object' ? project : {};
+  const rawImages = Array.isArray(safeProject.carouselImages) ? safeProject.carouselImages : [];
+  const normalizedImages = rawImages
+    .map((item) => {
+      if (typeof item === 'string') {
+        const url = item.trim();
+        return url ? { url, caption: '' } : null;
+      }
+      if (!item || typeof item !== 'object') return null;
+      const url = String(item.url ?? '').trim();
+      if (!url) return null;
+      return {
+        url,
+        caption: String(item.caption ?? '').trim()
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    ...safeProject,
+    carouselEnabled: Boolean(safeProject.carouselEnabled),
+    carouselImages: normalizedImages
+  };
+};
+
+window.mergePortfolioData = function mergePortfolioData(saved) {
   const defaults = window.clonePortfolioData(window.PORTFOLIO_DEFAULT_DATA);
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    defaults.projects = defaults.projects.map(window.normalizeProjectCarousel);
+    return defaults;
+  }
+
+  const projectsSource = Array.isArray(saved.projects) ? saved.projects : defaults.projects;
+
+  return {
+    profile: {
+      ...defaults.profile,
+      ...(saved.profile && typeof saved.profile === 'object' ? saved.profile : {}),
+      yamlConfig: {
+        ...defaults.profile.yamlConfig,
+        ...((saved.profile && saved.profile.yamlConfig && typeof saved.profile.yamlConfig === 'object')
+          ? saved.profile.yamlConfig
+          : {})
+      }
+    },
+    projects: projectsSource.map(window.normalizeProjectCarousel),
+    skills: {
+      groups:
+        saved.skills && Array.isArray(saved.skills.groups)
+          ? saved.skills.groups
+          : defaults.skills.groups,
+      softSkills:
+        saved.skills && Array.isArray(saved.skills.softSkills)
+          ? saved.skills.softSkills
+          : defaults.skills.softSkills
+    },
+    experience: Array.isArray(saved.experience) ? saved.experience : defaults.experience,
+    education: Array.isArray(saved.education) ? saved.education : defaults.education,
+    languages: Array.isArray(saved.languages) ? saved.languages : defaults.languages,
+    courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses
+  };
+};
+
+window.loadPortfolioData = function loadPortfolioData() {
   try {
     const raw = localStorage.getItem(window.PORTFOLIO_STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) return window.mergePortfolioData(null);
     const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== 'object') return defaults;
-
-    return {
-      profile: {
-        ...defaults.profile,
-        ...(saved.profile || {}),
-        yamlConfig: {
-          ...defaults.profile.yamlConfig,
-          ...((saved.profile && saved.profile.yamlConfig) || {})
-        }
-      },
-      projects: Array.isArray(saved.projects) ? saved.projects : defaults.projects,
-      skills: {
-        groups:
-          saved.skills && Array.isArray(saved.skills.groups)
-            ? saved.skills.groups
-            : defaults.skills.groups,
-        softSkills:
-          saved.skills && Array.isArray(saved.skills.softSkills)
-            ? saved.skills.softSkills
-            : defaults.skills.softSkills
-      },
-      experience: Array.isArray(saved.experience) ? saved.experience : defaults.experience,
-      education: Array.isArray(saved.education) ? saved.education : defaults.education,
-      languages: Array.isArray(saved.languages) ? saved.languages : defaults.languages,
-      courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses
-    };
+    return window.mergePortfolioData(saved);
   } catch {
-    return defaults;
+    return window.mergePortfolioData(null);
   }
 };

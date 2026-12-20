@@ -11,6 +11,7 @@ const SMALL_CAPS_MAP = {
   r: 'ʀ', s: 's', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ'
 };
 
+
 const IFRAME_BLOCKED_DOMAINS = [
   'linkedin.com',
   'coursera.org',
@@ -52,12 +53,13 @@ function sanitizeUrl(url, allowDataImage = false) {
   if (allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(trimmed)) {
     return trimmed;
   }
-  if (/^(https?:\/\/|mailto:|tel:|\/|\.\/)/i.test(trimmed)) {
+  if (/^(https?:\/\/|mailto:|tel:|\/(?!\/)|\.\/)/i.test(trimmed)) {
     return trimmed;
   }
   if (
     allowDataImage &&
     !trimmed.includes('..') &&
+    !trimmed.startsWith('//') &&
     !/^[a-z][a-z0-9+.-]*:/i.test(trimmed) &&
     /^[^\s\\<>][^<>\\]*\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(trimmed)
   ) {
@@ -187,7 +189,7 @@ function matchesSkillFilter(project, skillName) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const data = typeof window.loadPortfolioData === 'function'
+  let data = typeof window.loadPortfolioData === 'function'
     ? window.loadPortfolioData()
     : window.PORTFOLIO_DEFAULT_DATA;
 
@@ -557,7 +559,6 @@ ${langLines}
             <div class="portrait-emblem" aria-hidden="true">${escapeHtml(p.brandMark || 'YH')}</div>
             <p class="portrait-placeholder-title">Fotografía</p>
             <p class="portrait-placeholder-sub">En construcción</p>
-            <a href="admin.html#profile" class="portrait-upload-link">Subir mi foto →</a>
           </div>
         `;
 
@@ -1018,9 +1019,19 @@ ${langLines}
   // Smooth Animated Modal Management
   let lastFocusedEl = null;
   let modalCloseTimer = null;
+  let modalCleanup = null;
+
+  function runModalCleanup() {
+    if (typeof modalCleanup === 'function') {
+      const fn = modalCleanup;
+      modalCleanup = null;
+      fn();
+    }
+  }
 
   function showModalWithHtml(innerHtml) {
     if (!modalBackdrop || !modalBody) return;
+    runModalCleanup();
     clearTimeout(modalCloseTimer);
     lastFocusedEl = document.activeElement;
     modalBody.innerHTML = innerHtml;
@@ -1042,6 +1053,61 @@ ${langLines}
   function openProjectModal(project) {
     const safeUrl = sanitizeUrl(project.url);
     const safeGithub = sanitizeUrl(project.githubProfileUrl);
+
+    const normalizedCarousel = typeof window.normalizeProjectCarousel === 'function'
+      ? window.normalizeProjectCarousel(project)
+      : { carouselEnabled: Boolean(project.carouselEnabled), carouselImages: Array.isArray(project.carouselImages) ? project.carouselImages : [] };
+
+    const slides = normalizedCarousel.carouselEnabled
+      ? normalizedCarousel.carouselImages
+          .map((item) => ({
+            url: sanitizeUrl(item.url, true),
+            caption: String(item.caption ?? '').trim()
+          }))
+          .filter((item) => Boolean(item.url))
+      : [];
+
+    const hasMultiple = slides.length > 1;
+    const carouselSection = slides.length > 0
+      ? `
+        <div class="project-carousel" id="project-carousel" role="region" aria-roledescription="carrusel" aria-label="Imágenes de resultados de ${escapeHtml(project.title)}">
+          <div class="carousel-header">
+            <span class="carousel-kicker">Resultados del proyecto</span>
+            <div class="carousel-header-right">
+              <span class="carousel-counter" id="carousel-counter">1 / ${slides.length}</span>
+              <button type="button" class="carousel-zoom-btn" id="carousel-zoom-btn" aria-label="Ampliar imagen actual">Ampliar ⤢</button>
+            </div>
+          </div>
+          <div class="carousel-stage" id="carousel-stage">
+            <div class="carousel-track" id="carousel-track">
+              ${slides
+                .map(
+                  (slide, i) => `
+                  <div class="carousel-slide" data-slide-idx="${i}">
+                    <img class="carousel-slide-img" src="${escapeHtml(slide.url)}" alt="${escapeHtml(slide.caption || `Resultado ${i + 1} de ${project.title}`)}" loading="${i === 0 ? 'eager' : 'lazy'}" />
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+            ${hasMultiple ? `
+              <button type="button" class="carousel-nav-btn prev" id="carousel-prev-btn" aria-label="Imagen anterior">‹</button>
+              <button type="button" class="carousel-nav-btn next" id="carousel-next-btn" aria-label="Imagen siguiente">›</button>
+            ` : ''}
+          </div>
+          <p class="carousel-caption" id="carousel-caption" ${slides[0].caption ? '' : 'hidden'}>${escapeHtml(slides[0].caption)}</p>
+          ${hasMultiple ? `
+            <div class="carousel-dots" role="tablist" aria-label="Seleccionar imagen">
+              ${slides
+                .map(
+                  (_, i) => `<button type="button" class="carousel-dot ${i === 0 ? 'is-active' : ''}" data-dot-idx="${i}" role="tab" aria-selected="${i === 0}" aria-label="Ir a imagen ${i + 1}"></button>`
+                )
+                .join('')}
+            </div>
+          ` : ''}
+        </div>
+      `
+      : '';
 
     const unicodeSection = project.hasUnicodeDemo
       ? `
@@ -1066,6 +1132,7 @@ ${langLines}
       <span class="modal-kicker">${escapeHtml(project.deployLabel)} · ${escapeHtml(project.period)}</span>
       <h2 class="modal-title" id="modal-title">${escapeHtml(project.title)}</h2>
       <div class="modal-deploy-note">${escapeHtml(project.deployNote)}</div>
+      ${carouselSection}
       <p class="modal-desc">${escapeHtml(project.summary)}</p>
       <ul class="modal-highlights">
         ${(project.highlights || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
@@ -1079,6 +1146,164 @@ ${langLines}
         <button type="button" class="btn btn-ghost" id="modal-dismiss-btn">Cerrar</button>
       </div>
     `);
+
+    if (slides.length > 0) {
+      let currentSlide = 0;
+      const track = document.getElementById('carousel-track');
+      const counter = document.getElementById('carousel-counter');
+      const captionEl = document.getElementById('carousel-caption');
+      const stage = document.getElementById('carousel-stage');
+      const dots = Array.from(document.querySelectorAll('#project-carousel .carousel-dot'));
+      let lightboxEl = null;
+
+      function updateCarousel(nextIdx) {
+        currentSlide = (nextIdx + slides.length) % slides.length;
+        if (track) {
+          track.style.transform = `translate3d(-${currentSlide * 100}%, 0, 0)`;
+        }
+        if (counter) {
+          counter.textContent = `${currentSlide + 1} / ${slides.length}`;
+        }
+        if (captionEl) {
+          const cap = slides[currentSlide].caption;
+          captionEl.textContent = cap;
+          captionEl.hidden = !cap;
+        }
+        dots.forEach((dot, i) => {
+          const active = i === currentSlide;
+          dot.classList.toggle('is-active', active);
+          dot.setAttribute('aria-selected', String(active));
+        });
+
+        if (lightboxEl) {
+          const lbImg = lightboxEl.querySelector('.carousel-lightbox-img');
+          const lbText = lightboxEl.querySelector('.carousel-lightbox-caption');
+          const lbCount = lightboxEl.querySelector('.carousel-lightbox-count');
+          if (lbImg) {
+            lbImg.setAttribute('src', slides[currentSlide].url);
+            lbImg.setAttribute('alt', slides[currentSlide].caption || `Resultado ${currentSlide + 1} de ${project.title}`);
+          }
+          if (lbText) {
+            lbText.textContent = slides[currentSlide].caption || '';
+          }
+          if (lbCount) {
+            lbCount.textContent = `${currentSlide + 1} / ${slides.length}`;
+          }
+        }
+      }
+
+      function closeLightbox() {
+        if (lightboxEl) {
+          lightboxEl.remove();
+          lightboxEl = null;
+        }
+      }
+
+      function openLightbox() {
+        closeLightbox();
+        const lb = document.createElement('div');
+        lb.id = 'carousel-lightbox';
+        lb.className = 'carousel-lightbox';
+        lb.setAttribute('role', 'dialog');
+        lb.setAttribute('aria-modal', 'true');
+        lb.setAttribute('aria-label', 'Vista ampliada de imagen');
+        lb.innerHTML = `
+          <button type="button" class="carousel-lightbox-close" aria-label="Cerrar vista ampliada">×</button>
+          ${hasMultiple ? '<button type="button" class="carousel-nav-btn prev" aria-label="Imagen anterior">‹</button>' : ''}
+          <img class="carousel-lightbox-img" src="${escapeHtml(slides[currentSlide].url)}" alt="${escapeHtml(slides[currentSlide].caption || `Resultado ${currentSlide + 1} de ${project.title}`)}" />
+          ${hasMultiple ? '<button type="button" class="carousel-nav-btn next" aria-label="Imagen siguiente">›</button>' : ''}
+          <div class="carousel-lightbox-bar">
+            <span class="carousel-lightbox-count">${currentSlide + 1} / ${slides.length}</span>
+            <span class="carousel-lightbox-caption">${escapeHtml(slides[currentSlide].caption || '')}</span>
+          </div>
+        `;
+        lb.addEventListener('click', (e) => {
+          if (e.target === lb) closeLightbox();
+        });
+        lb.querySelector('.carousel-lightbox-close')?.addEventListener('click', closeLightbox);
+        lb.querySelector('.carousel-nav-btn.prev')?.addEventListener('click', () => updateCarousel(currentSlide - 1));
+        lb.querySelector('.carousel-nav-btn.next')?.addEventListener('click', () => updateCarousel(currentSlide + 1));
+        document.body.appendChild(lb);
+        lightboxEl = lb;
+      }
+
+      // Graceful image error fallback
+      document.querySelectorAll('#project-carousel .carousel-slide-img').forEach((img) => {
+        img.addEventListener('error', () => {
+          const parent = img.parentElement;
+          if (!parent) return;
+          img.style.display = 'none';
+          if (!parent.querySelector('.carousel-slide-error')) {
+            const err = document.createElement('div');
+            err.className = 'carousel-slide-error';
+            err.textContent = 'No se pudo cargar la imagen.';
+            parent.appendChild(err);
+          }
+        });
+      });
+
+      document.getElementById('carousel-prev-btn')?.addEventListener('click', () => updateCarousel(currentSlide - 1));
+      document.getElementById('carousel-next-btn')?.addEventListener('click', () => updateCarousel(currentSlide + 1));
+      document.getElementById('carousel-zoom-btn')?.addEventListener('click', openLightbox);
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const idx = Number(dot.getAttribute('data-dot-idx'));
+          if (!Number.isNaN(idx)) updateCarousel(idx);
+        });
+      });
+
+      document.querySelectorAll('#project-carousel .carousel-slide').forEach((slideEl) => {
+        slideEl.addEventListener('click', () => openLightbox());
+      });
+
+      let touchStartX = null;
+      stage?.addEventListener(
+        'touchstart',
+        (e) => {
+          touchStartX = e.touches && e.touches[0] ? e.touches[0].clientX : null;
+        },
+        { passive: true }
+      );
+      stage?.addEventListener(
+        'touchend',
+        (e) => {
+          if (touchStartX === null || !hasMultiple) return;
+          const endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchStartX;
+          const delta = endX - touchStartX;
+          touchStartX = null;
+          if (Math.abs(delta) >= 40) {
+            updateCarousel(delta < 0 ? currentSlide + 1 : currentSlide - 1);
+          }
+        },
+        { passive: true }
+      );
+
+      const handleKeydown = (e) => {
+        if (!modalBackdrop || modalBackdrop.hidden) return;
+        const activeTag = document.activeElement?.tagName?.toLowerCase() || '';
+        const isTyping = activeTag === 'input' || activeTag === 'textarea';
+        if (e.key === 'Escape' && lightboxEl) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeLightbox();
+          return;
+        }
+        if (isTyping || !hasMultiple) return;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          updateCarousel(currentSlide - 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          updateCarousel(currentSlide + 1);
+        }
+      };
+
+      document.addEventListener('keydown', handleKeydown);
+      modalCleanup = () => {
+        document.removeEventListener('keydown', handleKeydown);
+        closeLightbox();
+      };
+    }
 
     const unicodeInput = document.getElementById('unicode-demo-input');
     const unicodeOutput = document.getElementById('unicode-demo-output');
@@ -1140,6 +1365,7 @@ ${langLines}
 
   function closeModal() {
     if (!modalBackdrop || modalBackdrop.hidden) return;
+    runModalCleanup();
     modalBackdrop.classList.remove('is-open');
     document.body.style.overflow = '';
 
@@ -1255,22 +1481,6 @@ ${langLines}
           meta: 'Acción',
           keywords: 'imprimir pdf cv curriculum',
           run: () => window.print()
-        },
-        {
-          title: 'Cambiar fotografía de perfil',
-          meta: 'Perfil',
-          keywords: 'foto fotografia retrato imagen perfil avatar',
-          run: () => {
-            window.location.href = 'admin.html#profile';
-          }
-        },
-        {
-          title: 'Abrir Panel de Control (Dashboard)',
-          meta: 'Admin',
-          keywords: 'admin dashboard editar contenido',
-          run: () => {
-            window.location.href = 'admin.html';
-          }
         }
       );
 
@@ -1394,6 +1604,8 @@ ${langLines}
       } else if (e.key === 'Escape') {
         if (!cmdBackdrop.hidden) {
           closeCmdPalette();
+        } else if (document.getElementById('carousel-lightbox')) {
+          return;
         } else if (modalBackdrop && !modalBackdrop.hidden) {
           closeModal();
         }
@@ -1494,13 +1706,14 @@ ${langLines}
         }
       });
 
-      const codeWindow = document.getElementById('hero-code-window');
-      if (codeWindow && heroCard) {
+      if (heroCard) {
         let tiltRaf = null;
         let targetRx = 0;
         let targetRy = 0;
 
         heroCard.addEventListener('pointermove', (e) => {
+          const codeWindow = document.getElementById('hero-code-window');
+          if (!codeWindow) return;
           const rect = codeWindow.getBoundingClientRect();
           const px = (e.clientX - rect.left) / rect.width - 0.5;
           const py = (e.clientY - rect.top) / rect.height - 0.5;
@@ -1509,28 +1722,33 @@ ${langLines}
           if (!tiltRaf) {
             tiltRaf = requestAnimationFrame(() => {
               tiltRaf = null;
-              codeWindow.style.transform = `rotateX(${targetRx.toFixed(2)}deg) rotateY(${targetRy.toFixed(2)}deg)`;
+              const cw = document.getElementById('hero-code-window');
+              if (cw) {
+                cw.style.transform = `rotateX(${targetRx.toFixed(2)}deg) rotateY(${targetRy.toFixed(2)}deg)`;
+              }
             });
           }
         });
 
         heroCard.addEventListener('pointerleave', () => {
-          codeWindow.style.transform = '';
+          const codeWindow = document.getElementById('hero-code-window');
+          if (codeWindow) codeWindow.style.transform = '';
         });
       }
 
-      // Multi-plane 3D micro-tilt & counter-parallax on Portrait Showcase
-      const portraitWrap = document.getElementById('portrait-frame-wrap');
-      const portraitCard = portraitWrap?.querySelector('.portrait-card');
-      const portraitBackplate = portraitWrap?.querySelector('.portrait-backplate');
-      if (portraitWrap && portraitCard) {
+      // Multi-plane 3D micro-tilt & counter-parallax on Portrait Showcase (delegated for re-renders)
+      const portraitStageEl = document.getElementById('profile-portrait');
+      if (portraitStageEl) {
         let pTiltRaf = null;
         let pRx = 0;
         let pRy = 0;
         let pPx = 0;
         let pPy = 0;
 
-        portraitWrap.addEventListener('pointermove', (e) => {
+        portraitStageEl.addEventListener('pointermove', (e) => {
+          const portraitWrap = document.getElementById('portrait-frame-wrap');
+          const portraitCard = portraitWrap?.querySelector('.portrait-card');
+          if (!portraitWrap || !portraitCard) return;
           const rect = portraitWrap.getBoundingClientRect();
           const nx = (e.clientX - rect.left) / rect.width - 0.5;
           const ny = (e.clientY - rect.top) / rect.height - 0.5;
@@ -1542,20 +1760,28 @@ ${langLines}
           if (!pTiltRaf) {
             pTiltRaf = requestAnimationFrame(() => {
               pTiltRaf = null;
-              portraitCard.style.transform = `rotateX(${pRx.toFixed(2)}deg) rotateY(${pRy.toFixed(2)}deg)`;
-              if (portraitBackplate) {
-                portraitBackplate.style.setProperty('--px', `${pPx.toFixed(1)}px`);
-                portraitBackplate.style.setProperty('--py', `${pPy.toFixed(1)}px`);
+              const cw = document.getElementById('portrait-frame-wrap');
+              const card = cw?.querySelector('.portrait-card');
+              const backplate = cw?.querySelector('.portrait-backplate');
+              if (card) {
+                card.style.transform = `rotateX(${pRx.toFixed(2)}deg) rotateY(${pRy.toFixed(2)}deg)`;
+              }
+              if (backplate) {
+                backplate.style.setProperty('--px', `${pPx.toFixed(1)}px`);
+                backplate.style.setProperty('--py', `${pPy.toFixed(1)}px`);
               }
             });
           }
         });
 
-        portraitWrap.addEventListener('pointerleave', () => {
-          portraitCard.style.transform = '';
-          if (portraitBackplate) {
-            portraitBackplate.style.setProperty('--px', '0px');
-            portraitBackplate.style.setProperty('--py', '0px');
+        portraitStageEl.addEventListener('pointerleave', () => {
+          const cw = document.getElementById('portrait-frame-wrap');
+          const card = cw?.querySelector('.portrait-card');
+          const backplate = cw?.querySelector('.portrait-backplate');
+          if (card) card.style.transform = '';
+          if (backplate) {
+            backplate.style.setProperty('--px', '0px');
+            backplate.style.setProperty('--py', '0px');
           }
         });
       }
@@ -1575,15 +1801,101 @@ ${langLines}
     }
   }
 
+  let revealObserver = null;
+
+  function observeReveals() {
+    const revealEls = document.querySelectorAll('.reveal');
+    revealEls.forEach((el, idx) => {
+      el.style.setProperty('--stagger', String(idx % 5));
+    });
+
+    if ('IntersectionObserver' in window && !prefersReducedMotion) {
+      if (!revealObserver) {
+        revealObserver = new IntersectionObserver(
+          (entries, observer) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.08 }
+        );
+      }
+      revealEls.forEach((el) => {
+        if (!el.classList.contains('is-visible')) {
+          revealObserver.observe(el);
+        }
+      });
+    } else {
+      revealEls.forEach((el) => el.classList.add('is-visible'));
+    }
+  }
+
+  function renderAllSections() {
+    renderHeroAndBrand();
+    renderProfile();
+    renderProjects();
+    renderSkills();
+    renderExperience();
+    renderEducationAndLanguages();
+    renderCourses();
+    renderContactAndFooter();
+    if (data.profile?.fullName && data.profile?.role) {
+      document.title = `${data.profile.fullName} | ${data.profile.role}`;
+    }
+    observeReveals();
+    requestAnimationFrame(updateFilterIndicator);
+  }
+
+  async function hydrateFromCloud() {
+    try {
+      const res = await fetch('/api/portfolio', { cache: 'no-store' });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (!payload || typeof payload !== 'object') return;
+
+      const currentJson = JSON.stringify(data);
+
+      if (payload.exists && payload.data) {
+        const merged = typeof window.mergePortfolioData === 'function'
+          ? window.mergePortfolioData(payload.data)
+          : payload.data;
+        if (JSON.stringify(merged) !== currentJson) {
+          data = merged;
+          try {
+            if (window.PORTFOLIO_STORAGE_KEY) {
+              localStorage.setItem(window.PORTFOLIO_STORAGE_KEY, JSON.stringify(merged));
+            }
+          } catch {
+            // Ignora errores de cuota en localStorage
+          }
+          renderAllSections();
+        }
+      } else if (!payload.exists) {
+        const defaults = typeof window.mergePortfolioData === 'function'
+          ? window.mergePortfolioData(null)
+          : window.clonePortfolioData(window.PORTFOLIO_DEFAULT_DATA);
+        try {
+          if (window.PORTFOLIO_STORAGE_KEY) {
+            localStorage.removeItem(window.PORTFOLIO_STORAGE_KEY);
+          }
+        } catch {
+          // Ignora errores de almacenamiento
+        }
+        if (JSON.stringify(defaults) !== currentJson) {
+          data = defaults;
+          renderAllSections();
+        }
+      }
+    } catch {
+      // Sin conexión o en file:// local: conserva el render inicial
+    }
+  }
+
   // Render all dynamic sections
-  renderHeroAndBrand();
-  renderProfile();
-  renderProjects();
-  renderSkills();
-  renderExperience();
-  renderEducationAndLanguages();
-  renderCourses();
-  renderContactAndFooter();
+  renderAllSections();
 
   // Filter click handlers with sliding indicator
   const filterButtons = document.querySelectorAll('.filter-btn');
@@ -1602,29 +1914,6 @@ ${langLines}
       renderProjects();
     });
   });
-
-  // Staggered Scroll Reveal Observer
-  const revealEls = document.querySelectorAll('.reveal');
-  revealEls.forEach((el, idx) => {
-    el.style.setProperty('--stagger', String(idx % 5));
-  });
-
-  if ('IntersectionObserver' in window && !prefersReducedMotion) {
-    const revealObserver = new IntersectionObserver(
-      (entries, observer) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08 }
-    );
-    revealEls.forEach((el) => revealObserver.observe(el));
-  } else {
-    revealEls.forEach((el) => el.classList.add('is-visible'));
-  }
 
   // Active Nav Link Observer
   const navLinks = document.querySelectorAll('.nav-desktop .nav-link');
@@ -1648,6 +1937,7 @@ ${langLines}
 
   initCommandPalette();
   initMotionAndDepth();
+  hydrateFromCloud();
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {

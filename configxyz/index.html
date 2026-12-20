@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configuración del Portafolio</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="../favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="../img/favicon-64x64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../img/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="../css/configxyz.css" />
+</head>
+<body class="admin-body">
+  <!-- Auth Gate View -->
+  <div class="auth-gate" id="auth-gate">
+    <button type="button" class="icon-btn auth-theme-btn" id="auth-theme-toggle" aria-label="Cambiar entre tema oscuro y claro" title="Cambiar tema">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+    </button>
+
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="../img/brand-icon.png" alt="" class="brand-mark-img" width="28" height="28" decoding="async" />
+        </span>
+        <div>
+          <h1 class="auth-title">Panel de Control</h1>
+          <p class="auth-subtitle">Acceso restringido · Gestión del portafolio</p>
+        </div>
+      </div>
+
+      <div class="admin-alert is-info" id="auth-loading" role="status">
+        Verificando sesión...
+      </div>
+
+      <div class="admin-alert is-error" id="auth-error" role="alert" hidden></div>
+
+      <form class="auth-form" id="login-form" novalidate hidden>
+        <div class="field-group">
+          <label class="field-label" for="login-username">Usuario</label>
+          <input id="login-username" name="username" class="field-input" type="text" autocomplete="username" required />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="login-password">Contraseña</label>
+          <div class="password-wrap">
+            <input id="login-password" name="password" class="field-input" type="password" autocomplete="current-password" required />
+            <button type="button" class="password-toggle" id="toggle-password-btn" aria-label="Mostrar u ocultar contraseña">Ver</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-submit" id="login-submit-btn">Iniciar sesión</button>
+      </form>
+
+      <div class="local-mode-box" id="local-mode-box" hidden>
+        <p><strong>Vista local detectada</strong> — Las funciones de Netlify (<code>/api/auth</code>) no están activas en este entorno local.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="enter-local-mode-btn">Abrir en modo borrador local</button>
+      </div>
+
+      <p class="auth-foot">
+        <a href="../" class="auth-back-link">← Volver al portafolio</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard View -->
+  <div class="admin-app" id="admin-app" hidden>
+    <header class="admin-topbar">
+      <div class="admin-topbar-inner">
+        <div class="admin-topbar-left">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="../img/brand-icon.png" alt="" class="brand-mark-img" width="28" height="28" decoding="async" />
+          </span>
+          <div class="admin-topbar-titles">
+            <span class="admin-topbar-name">Configuración</span>
+            <span class="status-pill" id="status-pill" data-state="saved">Al día</span>
+          </div>
+        </div>
+
+        <div class="admin-topbar-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="save-publish-btn">Guardar y publicar</button>
+          <a href="../" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Ver portafolio ↗</a>
+
+          <div class="backup-menu-wrap">
+            <button type="button" class="btn btn-ghost btn-sm" id="backup-menu-btn" aria-expanded="false" aria-controls="backup-dropdown">Respaldo ▾</button>
+            <div class="backup-dropdown" id="backup-dropdown" hidden>
+              <button type="button" class="dropdown-item" id="export-json-btn">Exportar JSON</button>
+              <button type="button" class="dropdown-item" id="import-json-btn">Importar JSON</button>
+              <button type="button" class="dropdown-item" id="download-js-btn">Descargar portfolio-data.js</button>
+              <div class="dropdown-sep" role="separator"></div>
+              <button type="button" class="dropdown-item is-danger" id="reset-defaults-btn">Restaurar defaults</button>
+            </div>
+          </div>
+
+          <button type="button" class="icon-btn" id="admin-theme-toggle" aria-label="Cambiar entre tema oscuro y claro" title="Cambiar tema">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+
+          <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Cerrar sesión</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-banner" id="mode-banner" hidden></div>
+
+    <div class="admin-layout">
+      <nav class="admin-sidebar" aria-label="Secciones del panel">
+        <button type="button" class="admin-tab is-active" data-tab="profile">Perfil &amp; Hero</button>
+        <button type="button" class="admin-tab" data-tab="projects">Proyectos y Carruseles</button>
+        <button type="button" class="admin-tab" data-tab="skills">Habilidades</button>
+        <button type="button" class="admin-tab" data-tab="experience">Experiencia</button>
+        <button type="button" class="admin-tab" data-tab="education">Formación e Idiomas</button>
+        <button type="button" class="admin-tab" data-tab="courses">Cursos y Certificados</button>
+      </nav>
+
+      <main class="admin-main" id="admin-panel" aria-live="polite"></main>
+    </div>
+  </div>
+
+  <!-- Session Expired Re-auth Modal (preserves unsaved edits) -->
+  <div class="modal-backdrop" id="reauth-modal" role="dialog" aria-modal="true" aria-labelledby="reauth-title" hidden>
+    <div class="modal-dialog reauth-dialog">
+      <h2 class="modal-title" id="reauth-title">Sesión expirada</h2>
+      <p class="modal-desc">Tus cambios sin guardar siguen seguros aquí. Inicia sesión de nuevo para continuar y publicarlos.</p>
+      <div class="admin-alert is-error" id="reauth-error" role="alert" hidden></div>
+      <form class="auth-form" id="reauth-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="reauth-username">Usuario</label>
+          <input id="reauth-username" class="field-input" type="text" autocomplete="username" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reauth-password">Contraseña</label>
+          <input id="reauth-password" class="field-input" type="password" autocomplete="current-password" required />
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary" id="reauth-submit-btn">Reanudar sesión</button>
+          <button type="button" class="btn btn-ghost" id="reauth-cancel-btn">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <input type="file" id="json-import-input" accept="application/json,.json" hidden />
+  <div class="toast" id="admin-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="../scripts/portfolio-data.js"></script>
+  <script src="../scripts/configxyz.js"></script>
+</body>
+</html>

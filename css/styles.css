@@ -192,20 +192,42 @@ button {
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  overflow: hidden;
   border-radius: var(--radius-sm);
-  background: var(--ink-primary);
-  color: var(--ink-primary-text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 600;
   box-shadow: var(--shadow-xs);
-  transition: transform 0.2s var(--ease-out);
+  transition: transform 0.2s var(--ease-out), border-color 0.16s ease, background-color 0.22s ease;
+}
+
+.brand-mark-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand:hover .brand-mark {
   transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+html[data-theme="dark"] .brand-mark {
+  background: var(--ink-primary);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ink-primary-text);
+}
+
+html[data-theme="dark"] .brand:hover .brand-mark {
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .brand-dot {

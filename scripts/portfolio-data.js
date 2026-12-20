@@ -10,6 +10,7 @@ window.PORTFOLIO_DEFAULT_DATA = {
   profile: {
     brandText: 'Yoel',
     brandMark: 'YH',
+    brandIcon: 'img/brand-icon.png',
     name: 'Yoel',
     nameSecondLine: 'Hernández de Jesús',
     fullName: 'Yoel Hernández de Jesús',
@@ -224,7 +225,7 @@ window.PORTFOLIO_DEFAULT_DATA = {
       deployType: 'netlify',
       deployNote:
         'Desplegada en Netlify con infraestructura estática de alto rendimiento y costo de alojamiento cero.',
-      url: 'https://studios-yoyol-textosmc.netlify.app/',
+      url: 'https://rgbunicodemc.netlify.app/',
       githubProfileUrl: '',
       summary:
         'Herramienta web fluida para procesamiento, mapeo Unicode y conversión instantánea de texto a versalitas (small caps) lista para copiar.',

@@ -344,10 +344,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <div class="endpoints-panel">
           ${liveProjects
-            .map((proj) => {
-              const safe = sanitizeUrl(proj.url);
-              const host = safe.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-              return `
+          .map((proj) => {
+            const safe = sanitizeUrl(proj.url);
+            const host = safe.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+            return `
                 <a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer" class="endpoint-row">
                   <span>
                     <span class="endpoint-method">GET</span>
@@ -356,8 +356,8 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="endpoint-tag">${escapeHtml(proj.deployLabel)} ↗</span>
                 </a>
               `;
-            })
-            .join('')}
+          })
+          .join('')}
         </div>
       `;
     }
@@ -445,8 +445,12 @@ ${langLines}
     const p = data.profile;
     const brandLink = document.getElementById('brand-link');
     if (brandLink) {
+      const safeBrandIcon = sanitizeUrl(p.brandIcon, true);
+      const brandMarkContent = safeBrandIcon
+        ? `<img src="${escapeHtml(safeBrandIcon)}" alt="" class="brand-mark-img" width="28" height="28" decoding="async" />`
+        : escapeHtml(p.brandMark || 'YH');
       brandLink.innerHTML = `
-        <span class="brand-mark" aria-hidden="true">${escapeHtml(p.brandMark || 'YH')}</span>
+        <span class="brand-mark" aria-hidden="true">${brandMarkContent}</span>
         <span class="brand-text">${escapeHtml(p.brandText || 'Yoel')}<span class="brand-dot">.</span>dev</span>
       `;
     }
@@ -551,8 +555,8 @@ ${langLines}
             <span class="corner-tick bl" aria-hidden="true"></span>
             <span class="corner-tick br" aria-hidden="true"></span>
             <div class="portrait-emblem" aria-hidden="true">${escapeHtml(p.brandMark || 'YH')}</div>
-            <p class="portrait-placeholder-title">Espacio para tu fotografía</p>
-            <p class="portrait-placeholder-sub">Agrega tu retrato desde el panel o enlaza una imagen local.</p>
+            <p class="portrait-placeholder-title">Fotografía</p>
+            <p class="portrait-placeholder-sub">En construcción</p>
             <a href="admin.html#profile" class="portrait-upload-link">Subir mi foto →</a>
           </div>
         `;
@@ -707,8 +711,8 @@ ${langLines}
         const liveButton = safeLiveUrl
           ? `<a href="${escapeHtml(safeLiveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Visitar ↗</a>`
           : safeGithubUrl
-          ? `<a href="${escapeHtml(safeGithubUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">GitHub ↗</a>`
-          : '';
+            ? `<a href="${escapeHtml(safeGithubUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">GitHub ↗</a>`
+            : '';
 
         return `
           <article class="card project-card sheen-surface" style="--stagger: ${Math.min(idx, 6)}">
@@ -770,14 +774,14 @@ ${langLines}
             </div>
             <ul class="tag-list">
               ${(group.items || [])
-                .map(
-                  (item) => `
+              .map(
+                (item) => `
                 <li>
                   <button type="button" class="skill-tag-btn" data-skill="${escapeHtml(item)}">${escapeHtml(item)}</button>
                 </li>
               `
-                )
-                .join('')}
+              )
+              .join('')}
             </ul>
           </article>
         `
@@ -894,13 +898,12 @@ ${langLines}
         const topHtml = `
           <div class="course-card-top">
             <span class="course-year">${escapeHtml(course.year)}</span>
-            ${
-              behavior.type === 'external-link'
-                ? '<span class="course-cert-badge">Ver certificado ↗</span>'
-                : behavior.type !== 'none'
-                ? '<span class="course-cert-badge">Ver vista previa</span>'
-                : ''
-            }
+            ${behavior.type === 'external-link'
+            ? '<span class="course-cert-badge">Ver certificado ↗</span>'
+            : behavior.type !== 'none'
+              ? '<span class="course-cert-badge">Ver vista previa</span>'
+              : ''
+          }
           </div>
           <h4>${escapeHtml(course.title)}</h4>
           <p>${escapeHtml(course.provider)}</p>
@@ -1056,8 +1059,8 @@ ${langLines}
     const primaryAction = safeUrl
       ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir sitio en vivo ↗</a>`
       : safeGithub
-      ? `<a href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Ver perfil en GitHub ↗</a>`
-      : '';
+        ? `<a href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Ver perfil en GitHub ↗</a>`
+        : '';
 
     showModalWithHtml(`
       <span class="modal-kicker">${escapeHtml(project.deployLabel)} · ${escapeHtml(project.period)}</span>

@@ -2,7 +2,7 @@
 
 ¡Bienvenido/a a mi portafolio web! En este repositorio se encuentra el código fuente de mi sitio web personal, un espacio donde comparto mis proyectos destacados, habilidades técnicas y mi trayectoria como desarrollador.
 
-🌐 **Ver portafolio en vivo:** [Enlace a tu portafolio (ej. GitHub Pages, Vercel, Netlify)]
+🌐 **Ver portafolio en vivo:** [yoelhdz.com]
 
 ---
 
@@ -12,7 +12,6 @@
 |---|---|
 | ![Desktop Preview](https://via.placeholder.com/800x450?text=Captura+Pantalla+Desktop) | ![Mobile Preview](https://via.placeholder.com/300x600?text=Captura+Pantalla+Mobile) |
 
-*(Tip: Reemplaza estas imágenes con capturas reales de tu diseño responsivo, o usa un GIF animado de la navegación).*
 
 ---
 

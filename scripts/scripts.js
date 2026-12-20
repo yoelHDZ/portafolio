@@ -954,6 +954,147 @@ ${langLines}
     });
   }
 
+  function openRecognitionModal(item) {
+    const behavior = getCertificateBehavior({
+      previewImage: item.previewImage,
+      certificateUrl: item.documentUrl,
+      displayMode: item.displayMode
+    });
+    let previewHtml = '';
+
+    if (behavior.type === 'modal-image') {
+      previewHtml = `
+        <div class="cert-preview-frame">
+          <img class="recognition-preview-img" src="${escapeHtml(behavior.previewSrc)}" alt="${escapeHtml(item.title)}" />
+        </div>
+      `;
+    } else if (behavior.type === 'modal-pdf') {
+      previewHtml = `
+        <div class="cert-preview-frame">
+          <iframe class="cert-preview-pdf" src="${escapeHtml(behavior.previewSrc)}" title="Documento de ${escapeHtml(item.title)}"></iframe>
+        </div>
+        <p class="cert-iframe-notice">Si tu navegador no muestra el PDF incrustado, usa el botón para abrirlo directamente.</p>
+      `;
+    } else if (behavior.type === 'modal-embed') {
+      previewHtml = `
+        <div class="cert-preview-frame">
+          <iframe class="cert-preview-pdf" src="${escapeHtml(behavior.previewSrc)}" title="${escapeHtml(item.title)}" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <p class="cert-iframe-notice">Si el proveedor bloquea la vista incrustada, abre el documento oficial en una nueva pestaña.</p>
+      `;
+    }
+
+    const externalAction = behavior.externalUrl
+      ? `<a href="${escapeHtml(behavior.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir documento oficial ↗</a>`
+      : '';
+
+    const kickerParts = [item.kind, item.issuer, item.year].filter(Boolean);
+
+    showModalWithHtml(`
+      <span class="modal-kicker">${escapeHtml(kickerParts.join(' · '))}</span>
+      <h2 class="modal-title" id="modal-title">${escapeHtml(item.title)}</h2>
+      ${item.description ? `<p class="modal-desc">${escapeHtml(item.description)}</p>` : ''}
+      ${previewHtml}
+      <div class="modal-footer">
+        ${externalAction}
+        <button type="button" class="btn btn-ghost" id="modal-dismiss-btn">Cerrar</button>
+      </div>
+    `);
+  }
+
+  function renderRecognitions() {
+    const block = document.getElementById('recognitions-block');
+    const heading = document.getElementById('recognitions-heading');
+    const grid = document.getElementById('recognitions-grid');
+    if (!block || !grid) return;
+
+    const rec = data.recognitions;
+    const activeItems = rec && rec.enabled && Array.isArray(rec.items)
+      ? rec.items.filter((item) => item && item.enabled)
+      : [];
+
+    if (!activeItems.length) {
+      block.hidden = true;
+      grid.innerHTML = '';
+      return;
+    }
+
+    block.hidden = false;
+    if (heading) {
+      heading.textContent = rec.sectionTitle || 'Reconocimientos, Becas y Cartas';
+    }
+
+    grid.innerHTML = activeItems
+      .map((item) => {
+        const behavior = getCertificateBehavior({
+          previewImage: item.previewImage,
+          certificateUrl: item.documentUrl,
+          displayMode: item.displayMode
+        });
+
+        const badgeLabel = behavior.type === 'external-link'
+          ? 'Ver enlace ↗'
+          : behavior.type !== 'none'
+            ? 'Ver documento'
+            : '';
+
+        const innerHtml = `
+          <div class="recognition-card-top">
+            <div class="recognition-meta-left">
+              ${item.kind ? `<span class="recognition-kind-badge">${escapeHtml(item.kind)}</span>` : ''}
+              ${item.year ? `<span class="course-year">${escapeHtml(item.year)}</span>` : ''}
+            </div>
+            ${badgeLabel ? `<span class="course-cert-badge">${badgeLabel}</span>` : ''}
+          </div>
+          <h4>${escapeHtml(item.title)}</h4>
+          ${item.issuer ? `<p class="recognition-issuer">${escapeHtml(item.issuer)}</p>` : ''}
+          ${item.description ? `<p class="recognition-desc">${escapeHtml(item.description)}</p>` : ''}
+        `;
+
+        if (behavior.type === 'external-link') {
+          return `
+            <a
+              href="${escapeHtml(behavior.externalUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="card recognition-card recognition-card-interactive sheen-surface"
+              title="Abrir ${escapeHtml(item.title)} en nueva pestaña"
+            >
+              ${innerHtml}
+            </a>
+          `;
+        }
+
+        if (behavior.type !== 'none') {
+          return `
+            <button
+              type="button"
+              class="card recognition-card recognition-card-interactive sheen-surface open-recognition-btn"
+              data-recognition-id="${escapeHtml(item.id)}"
+              title="Visualizar ${escapeHtml(item.title)}"
+            >
+              ${innerHtml}
+            </button>
+          `;
+        }
+
+        return `
+          <article class="card recognition-card">
+            ${innerHtml}
+          </article>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('.open-recognition-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-recognition-id');
+        const found = activeItems.find((entry) => entry.id === id);
+        if (found) openRecognitionModal(found);
+      });
+    });
+  }
+
   function renderContactAndFooter() {
     const p = data.profile;
     const contactEl = document.getElementById('contact-section');
@@ -1436,6 +1577,34 @@ ${langLines}
         });
       });
 
+      if (data.recognitions?.enabled && Array.isArray(data.recognitions.items)) {
+        data.recognitions.items
+          .filter((item) => item && item.enabled)
+          .forEach((item) => {
+            const behavior = getCertificateBehavior({
+              previewImage: item.previewImage,
+              certificateUrl: item.documentUrl,
+              displayMode: item.displayMode
+            });
+            items.push({
+              title: item.title,
+              meta: `${item.kind || 'Reconocimiento'} · ${item.issuer || item.year || ''}`,
+              keywords: `${item.title} ${item.kind} ${item.issuer} ${item.description} reconocimiento beca carta`,
+              run: () => {
+                if (behavior.type === 'external-link') {
+                  window.open(behavior.externalUrl, '_blank', 'noopener,noreferrer');
+                } else if (behavior.type !== 'none') {
+                  openRecognitionModal(item);
+                } else {
+                  document.getElementById('recognitions-block')?.scrollIntoView({
+                    behavior: prefersReducedMotion ? 'auto' : 'smooth'
+                  });
+                }
+              }
+            });
+          });
+      }
+
       const sections = [
         ['Perfil profesional', '#perfil'],
         ['Proyectos realizados', '#proyectos'],
@@ -1841,6 +2010,7 @@ ${langLines}
     renderExperience();
     renderEducationAndLanguages();
     renderCourses();
+    renderRecognitions();
     renderContactAndFooter();
     if (data.profile?.fullName && data.profile?.role) {
       document.title = `${data.profile.fullName} | ${data.profile.role}`;

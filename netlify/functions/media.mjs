@@ -9,7 +9,7 @@ import {
 
 const STORE_NAME = 'portfolio-media';
 const KEY_REGEX = /^[a-z0-9][a-z0-9/_-]{1,120}\.(webp|png|jpe?g|gif)$/i;
-const ALLOWED_FOLDERS = new Set(['projects', 'profile', 'certificates', 'brand']);
+const ALLOWED_FOLDERS = new Set(['projects', 'profile', 'certificates', 'brand', 'recognitions']);
 const MIME_TO_EXT = {
   'image/webp': 'webp',
   'image/png': 'png',

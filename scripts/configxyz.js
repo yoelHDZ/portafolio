@@ -300,7 +300,9 @@
         ? { maxWidth: 256, quality: 0.9, preserveAlpha: true }
         : folder === 'profile'
           ? { maxWidth: 1000, quality: 0.85, preserveAlpha: false }
-          : { maxWidth: 1400, quality: 0.84, preserveAlpha: false };
+          : folder === 'recognitions'
+            ? { maxWidth: 1600, quality: 0.88, preserveAlpha: false }
+            : { maxWidth: 1400, quality: 0.84, preserveAlpha: false };
 
     const processed = await compressImageForUpload(file, compressOpts);
     if (processed.size > 4 * 1024 * 1024) {
@@ -519,10 +521,46 @@ window.normalizeProjectCarousel = function normalizeProjectCarousel(project) {
   };
 };
 
+window.normalizeRecognitions = function normalizeRecognitions(raw, defaults) {
+  const base = defaults && typeof defaults === 'object' ? defaults : {
+    enabled: false,
+    sectionTitle: 'Reconocimientos, Becas y Cartas',
+    items: []
+  };
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return window.clonePortfolioData(base);
+  }
+
+  const allowedModes = ['auto', 'embed', 'external'];
+  const rawItems = Array.isArray(raw.items) ? raw.items : base.items;
+  const normalizedItems = rawItems
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => ({
+      id: String(item.id || \`reconocimiento-\${idx + 1}\`).trim(),
+      enabled: Boolean(item.enabled),
+      kind: String(item.kind ?? '').trim() || 'Reconocimiento',
+      year: String(item.year ?? '').trim(),
+      title: String(item.title ?? '').trim(),
+      issuer: String(item.issuer ?? '').trim(),
+      description: String(item.description ?? '').trim(),
+      documentUrl: String(item.documentUrl ?? '').trim(),
+      previewImage: String(item.previewImage ?? '').trim(),
+      displayMode: allowedModes.includes(item.displayMode) ? item.displayMode : 'auto'
+    }));
+
+  return {
+    enabled: Boolean(raw.enabled),
+    sectionTitle: String(raw.sectionTitle ?? '').trim() || base.sectionTitle || 'Reconocimientos, Becas y Cartas',
+    items: normalizedItems
+  };
+};
+
 window.mergePortfolioData = function mergePortfolioData(saved) {
   const defaults = window.clonePortfolioData(window.PORTFOLIO_DEFAULT_DATA);
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
     defaults.projects = defaults.projects.map(window.normalizeProjectCarousel);
+    defaults.recognitions = window.normalizeRecognitions(null, defaults.recognitions);
     return defaults;
   }
 
@@ -553,7 +591,8 @@ window.mergePortfolioData = function mergePortfolioData(saved) {
     experience: Array.isArray(saved.experience) ? saved.experience : defaults.experience,
     education: Array.isArray(saved.education) ? saved.education : defaults.education,
     languages: Array.isArray(saved.languages) ? saved.languages : defaults.languages,
-    courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses
+    courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses,
+    recognitions: window.normalizeRecognitions(saved.recognitions, defaults.recognitions)
   };
 };
 
@@ -1990,6 +2029,245 @@ window.loadPortfolioData = function loadPortfolioData() {
     });
   }
 
+  function renderRecognitionsTab() {
+    if (!state.recognitions || typeof state.recognitions !== 'object') {
+      state.recognitions = {
+        enabled: false,
+        sectionTitle: 'Reconocimientos, Becas y Cartas',
+        items: []
+      };
+    }
+    if (!Array.isArray(state.recognitions.items)) {
+      state.recognitions.items = [];
+    }
+
+    const rec = state.recognitions;
+    const items = rec.items;
+
+    adminPanel.innerHTML = `
+      <div class="panel-section-head">
+        <div>
+          <h2 class="panel-title">Reconocimientos y Becas</h2>
+          <p class="panel-subtitle">Activa o desactiva este apartado y cada carta, reconocimiento o beca (ej. Generation México, Beca Santander).</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="add-rec-btn">+ Agregar elemento</button>
+      </div>
+
+      <section class="editor-card">
+        <div class="switch-row">
+          <div class="switch-row-text">
+            <strong>Mostrar apartado de Reconocimientos, Becas y Cartas en el portafolio</strong>
+            <span>Aparece debajo de Formación y Cursos únicamente cuando está activo y hay al menos 1 elemento habilitado.</span>
+          </div>
+          <label class="switch-control" aria-label="Mostrar apartado de Reconocimientos, Becas y Cartas">
+            <input type="checkbox" id="rec-section-enabled" ${rec.enabled ? 'checked' : ''} />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="rec-section-title">Título del apartado</label>
+          <input id="rec-section-title" class="field-input" type="text" value="${escapeHtml(rec.sectionTitle)}" placeholder="Reconocimientos, Becas y Cartas" />
+        </div>
+      </section>
+
+      <datalist id="recognition-kind-presets">
+        <option value="Carta de presentación"></option>
+        <option value="Reconocimiento"></option>
+        <option value="Beca"></option>
+        <option value="Distinción"></option>
+      </datalist>
+
+      ${items
+        .map((item, idx) => {
+          const preview = resolvePreviewUrl(item.previewImage);
+          return `
+            <section class="editor-card">
+              <div class="editor-card-head">
+                <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+                  <h3>${escapeHtml(item.title || `Elemento ${idx + 1}`)}</h3>
+                  <span class="carousel-pill ${item.enabled ? 'is-on' : ''}" id="rec-status-${idx}">${item.enabled ? 'Visible' : 'Oculto'}</span>
+                </div>
+                <div class="card-actions-inline">
+                  <button type="button" class="mini-btn" data-rec-move="${idx}:-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="mini-btn" data-rec-move="${idx}:1" ${idx === items.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button type="button" class="mini-btn is-danger" data-rec-del="${idx}">Eliminar</button>
+                </div>
+              </div>
+
+              <div class="switch-row">
+                <div class="switch-row-text">
+                  <strong>Mostrar este elemento en el portafolio</strong>
+                  <span>Desactívalo mientras subes la imagen o el enlace oficial.</span>
+                </div>
+                <label class="switch-control" aria-label="Mostrar ${escapeHtml(item.title || `elemento ${idx + 1}`)}">
+                  <input type="checkbox" data-rec-enabled="${idx}" ${item.enabled ? 'checked' : ''} />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label">Tipo</label>
+                  <input class="field-input" type="text" list="recognition-kind-presets" value="${escapeHtml(item.kind)}" placeholder="Beca / Carta de presentación" data-rec-idx="${idx}" data-rec-field="kind" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Año</label>
+                  <input class="field-input" type="text" value="${escapeHtml(item.year)}" placeholder="2026" data-rec-idx="${idx}" data-rec-field="year" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Título</label>
+                  <input class="field-input" type="text" value="${escapeHtml(item.title)}" data-rec-idx="${idx}" data-rec-field="title" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Institución / Emisor</label>
+                  <input class="field-input" type="text" value="${escapeHtml(item.issuer)}" placeholder="Generation México / Santander Open Academy" data-rec-idx="${idx}" data-rec-field="issuer" />
+                </div>
+                <div class="field-group span-2">
+                  <label class="field-label">Descripción breve</label>
+                  <textarea class="field-textarea" rows="2" data-rec-idx="${idx}" data-rec-field="description">${escapeHtml(item.description)}</textarea>
+                </div>
+                <div class="field-group">
+                  <label class="field-label">URL del documento o enlace oficial</label>
+                  <input class="field-input" type="url" placeholder="https://..." value="${escapeHtml(item.documentUrl)}" data-rec-idx="${idx}" data-rec-field="documentUrl" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Modo de visualización</label>
+                  <select class="field-select" data-rec-idx="${idx}" data-rec-field="displayMode">
+                    <option value="auto" ${item.displayMode === 'auto' ? 'selected' : ''}>Automático</option>
+                    <option value="embed" ${item.displayMode === 'embed' ? 'selected' : ''}>Incrustar iframe</option>
+                    <option value="external" ${item.displayMode === 'external' ? 'selected' : ''}>Enlace externo</option>
+                  </select>
+                </div>
+                <div class="field-group span-2">
+                  <span class="field-label">Imagen del reconocimiento / carta / certificado</span>
+                  <div class="media-field-row">
+                    <div class="media-thumb-box" id="rec-prev-${idx}">
+                      ${preview ? `<img src="${escapeHtml(preview)}" alt="Vista previa documento" />` : 'Sin imagen'}
+                    </div>
+                    <div class="media-controls">
+                      <input class="field-input" type="text" placeholder="URL (https://...) o /api/media?key=..." value="${escapeHtml(item.previewImage)}" data-rec-idx="${idx}" data-rec-field="previewImage" />
+                      <div class="upload-inline-actions">
+                        <label class="btn btn-secondary btn-sm">
+                          Subir imagen (WebP)
+                          <input type="file" accept="image/webp,image/png,image/jpeg,image/gif" data-rec-upload="${idx}" hidden />
+                        </label>
+                        <button type="button" class="mini-btn is-danger" data-rec-clear="${idx}">Quitar</button>
+                      </div>
+                      <span class="field-hint">Optimizada hasta 1600 px para mantener legible el texto del documento.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          `;
+        })
+        .join('') || '<div class="empty-state">Sin reconocimientos, becas ni cartas todavía.</div>'}
+    `;
+
+    document.getElementById('rec-section-enabled')?.addEventListener('change', (e) => {
+      rec.enabled = e.target.checked;
+      setDirty(true);
+    });
+
+    document.getElementById('rec-section-title')?.addEventListener('input', (e) => {
+      rec.sectionTitle = e.target.value;
+      setDirty(true);
+    });
+
+    document.getElementById('add-rec-btn')?.addEventListener('click', () => {
+      items.push({
+        id: `reconocimiento-${Date.now().toString(36)}`,
+        enabled: false,
+        kind: 'Reconocimiento',
+        year: String(new Date().getFullYear()),
+        title: 'Nuevo reconocimiento o beca',
+        issuer: '',
+        description: '',
+        documentUrl: '',
+        previewImage: '',
+        displayMode: 'auto'
+      });
+      setDirty(true);
+      renderRecognitionsTab();
+    });
+
+    adminPanel.querySelectorAll('[data-rec-enabled]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const idx = Number(el.getAttribute('data-rec-enabled'));
+        items[idx].enabled = el.checked;
+        setDirty(true);
+        const pill = document.getElementById(`rec-status-${idx}`);
+        if (pill) {
+          pill.classList.toggle('is-on', el.checked);
+          pill.textContent = el.checked ? 'Visible' : 'Oculto';
+        }
+      });
+    });
+
+    adminPanel.querySelectorAll('[data-rec-idx]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.getAttribute('data-rec-idx'));
+        const field = el.getAttribute('data-rec-field');
+        items[idx][field] = el.value;
+        setDirty(true);
+        if (field === 'previewImage') {
+          const box = document.getElementById(`rec-prev-${idx}`);
+          const preview = resolvePreviewUrl(el.value);
+          if (box) box.innerHTML = preview ? `<img src="${escapeHtml(preview)}" alt="Vista previa" />` : 'Sin imagen';
+        }
+      });
+    });
+
+    adminPanel.querySelectorAll('[data-rec-upload]').forEach((input) => {
+      input.addEventListener('change', async (e) => {
+        const idx = Number(input.getAttribute('data-rec-upload'));
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          showToast('Optimizando y subiendo documento...');
+          const url = await uploadMediaFile(file, 'recognitions');
+          items[idx].previewImage = url;
+          setDirty(true);
+          renderRecognitionsTab();
+          showToast('Imagen subida. Recuerda "Guardar y publicar".');
+        } catch (err) {
+          if (err.status === 401) openReauthModal();
+          showToast(err.message || 'Error al subir imagen.');
+        } finally {
+          e.target.value = '';
+        }
+      });
+    });
+
+    adminPanel.querySelectorAll('[data-rec-clear]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        items[Number(btn.getAttribute('data-rec-clear'))].previewImage = '';
+        setDirty(true);
+        renderRecognitionsTab();
+      });
+    });
+
+    adminPanel.querySelectorAll('[data-rec-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [idx, dir] = btn.getAttribute('data-rec-move').split(':').map(Number);
+        moveItem(items, idx, idx + dir);
+        setDirty(true);
+        renderRecognitionsTab();
+      });
+    });
+
+    adminPanel.querySelectorAll('[data-rec-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-rec-del'));
+        if (!window.confirm(`¿Eliminar "${items[idx]?.title || 'este elemento'}"?`)) return;
+        items.splice(idx, 1);
+        setDirty(true);
+        renderRecognitionsTab();
+      });
+    });
+  }
+
   function renderActiveTab() {
     document.querySelectorAll('.admin-tab').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-tab') === activeTab);
@@ -2001,6 +2279,7 @@ window.loadPortfolioData = function loadPortfolioData() {
     else if (activeTab === 'experience') renderExperienceTab();
     else if (activeTab === 'education') renderEducationTab();
     else if (activeTab === 'courses') renderCoursesTab();
+    else if (activeTab === 'recognitions') renderRecognitionsTab();
   }
 
   // Event Listeners

@@ -15,6 +15,12 @@ function isValidPortfolioStructure(data) {
   if (!Array.isArray(data.education)) return false;
   if (!Array.isArray(data.languages)) return false;
   if (!Array.isArray(data.courses)) return false;
+  if (data.recognitions !== undefined) {
+    if (!data.recognitions || typeof data.recognitions !== 'object' || Array.isArray(data.recognitions)) {
+      return false;
+    }
+    if (!Array.isArray(data.recognitions.items)) return false;
+  }
   return true;
 }
 

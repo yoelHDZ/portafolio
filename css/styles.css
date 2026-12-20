@@ -1869,6 +1869,104 @@ html[data-theme="light"] .icon-sun {
   outline-offset: 2px;
 }
 
+/* Recognitions, Scholarships & Recommendation Letters */
+.recognitions-block {
+  margin-top: 2rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.recognitions-block[hidden] {
+  display: none;
+}
+
+.recognitions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.recognition-card {
+  padding: 1.25rem;
+  text-align: left;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.recognition-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.recognition-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.recognition-kind-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--accent);
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-soft);
+}
+
+.recognition-card h4 {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.recognition-issuer {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.recognition-desc {
+  margin: 0.15rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.recognition-card-interactive {
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.22s var(--ease-out), box-shadow 0.22s ease;
+}
+
+.recognition-card-interactive:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), inset 0 1px 0 var(--specular-top);
+}
+
+.recognition-card-interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.recognition-preview-img {
+  width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  margin-inline: auto;
+  background: var(--surface-code);
+}
+
 /* Contact */
 .contact-banner {
   padding: 2rem;
@@ -2753,6 +2851,7 @@ html[data-theme="light"] .icon-sun {
   .projects-grid,
   .skills-grid,
   .courses-grid,
+  .recognitions-grid,
   .contact-actions-grid {
     grid-template-columns: minmax(0, 1fr);
   }

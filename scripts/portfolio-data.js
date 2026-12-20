@@ -498,7 +498,40 @@ window.PORTFOLIO_DEFAULT_DATA = {
       previewImage: '',
       displayMode: 'auto'
     }
-  ]
+  ],
+
+  recognitions: {
+    enabled: false,
+    sectionTitle: 'Reconocimientos, Becas y Cartas',
+    items: [
+      {
+        id: 'bootcamp-carta',
+        enabled: false,
+        kind: 'Carta de presentación',
+        year: '2026',
+        title: 'Carta de presentación / Reconocimiento Bootcamp',
+        issuer: 'Generation México',
+        description:
+          'Reconocimiento y carta de recomendación del Bootcamp Desarrollador Java Full Stack Jr.',
+        documentUrl: '',
+        previewImage: '',
+        displayMode: 'auto'
+      },
+      {
+        id: 'beca-santander',
+        enabled: false,
+        kind: 'Beca',
+        year: '2026',
+        title: 'Certificado de Beca Santander',
+        issuer: 'Santander Open Academy',
+        description:
+          'Certificado de beca otorgada por mérito y formación técnica continua.',
+        documentUrl: '',
+        previewImage: '',
+        displayMode: 'auto'
+      }
+    ]
+  }
 };
 
 window.clonePortfolioData = function clonePortfolioData(obj) {
@@ -531,10 +564,46 @@ window.normalizeProjectCarousel = function normalizeProjectCarousel(project) {
   };
 };
 
+window.normalizeRecognitions = function normalizeRecognitions(raw, defaults) {
+  const base = defaults && typeof defaults === 'object' ? defaults : {
+    enabled: false,
+    sectionTitle: 'Reconocimientos, Becas y Cartas',
+    items: []
+  };
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return window.clonePortfolioData(base);
+  }
+
+  const allowedModes = ['auto', 'embed', 'external'];
+  const rawItems = Array.isArray(raw.items) ? raw.items : base.items;
+  const normalizedItems = rawItems
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => ({
+      id: String(item.id || `reconocimiento-${idx + 1}`).trim(),
+      enabled: Boolean(item.enabled),
+      kind: String(item.kind ?? '').trim() || 'Reconocimiento',
+      year: String(item.year ?? '').trim(),
+      title: String(item.title ?? '').trim(),
+      issuer: String(item.issuer ?? '').trim(),
+      description: String(item.description ?? '').trim(),
+      documentUrl: String(item.documentUrl ?? '').trim(),
+      previewImage: String(item.previewImage ?? '').trim(),
+      displayMode: allowedModes.includes(item.displayMode) ? item.displayMode : 'auto'
+    }));
+
+  return {
+    enabled: Boolean(raw.enabled),
+    sectionTitle: String(raw.sectionTitle ?? '').trim() || base.sectionTitle || 'Reconocimientos, Becas y Cartas',
+    items: normalizedItems
+  };
+};
+
 window.mergePortfolioData = function mergePortfolioData(saved) {
   const defaults = window.clonePortfolioData(window.PORTFOLIO_DEFAULT_DATA);
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
     defaults.projects = defaults.projects.map(window.normalizeProjectCarousel);
+    defaults.recognitions = window.normalizeRecognitions(null, defaults.recognitions);
     return defaults;
   }
 
@@ -565,7 +634,8 @@ window.mergePortfolioData = function mergePortfolioData(saved) {
     experience: Array.isArray(saved.experience) ? saved.experience : defaults.experience,
     education: Array.isArray(saved.education) ? saved.education : defaults.education,
     languages: Array.isArray(saved.languages) ? saved.languages : defaults.languages,
-    courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses
+    courses: Array.isArray(saved.courses) ? saved.courses : defaults.courses,
+    recognitions: window.normalizeRecognitions(saved.recognitions, defaults.recognitions)
   };
 };
 

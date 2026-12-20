@@ -2,7 +2,7 @@
 
 ¡Bienvenido/a a mi portafolio web! En este repositorio se encuentra el código fuente de mi sitio web personal, un espacio donde comparto mis proyectos destacados, habilidades técnicas y mi trayectoria como desarrollador.
 
-🌐 **Ver portafolio en vivo:** [yoelhdz.com]
+🌐 **Ver portafolio en vivo:** [yoelhdz](yoelhdz.com)
 
 ---
 
